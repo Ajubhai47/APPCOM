@@ -8,6 +8,7 @@ import { Shield, User, Lock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
 import { ApiService } from "@/services/apiService";
+import { verifyDemoStudentCredentials } from "@/data/demoStudents";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -57,23 +58,47 @@ const Login = () => {
     
     try {
       if (role === 'student') {
-        // Verify student credentials against API
-        const isValid = await ApiService.verifyStudentCredentials(username, password);
+        // First try demo student credentials
+        const isDemoValid = verifyDemoStudentCredentials(username, password);
         
-        if (isValid) {
+        if (isDemoValid) {
           toast({
             title: "Success",
-            description: "Student login successful",
+            description: "Student login successful (Demo Mode)",
           });
           // Store student ID in localStorage for session management
           localStorage.setItem('studentId', username);
           navigate('/student');
         } else {
-          toast({
-            title: "Error",
-            description: "Invalid credentials. Please check your Student ID and password.",
-            variant: "destructive",
-          });
+          // If demo credentials don't work, try API verification
+          try {
+            const isValid = await ApiService.verifyStudentCredentials(username, password);
+            
+            if (isValid) {
+              toast({
+                title: "Success",
+                description: "Student login successful",
+              });
+              // Store student ID in localStorage for session management
+              localStorage.setItem('studentId', username);
+              navigate('/student');
+            } else {
+              toast({
+                title: "Error",
+                description: "Invalid credentials. Please check your Student ID and password.",
+                variant: "destructive",
+              });
+            }
+          } catch (apiError) {
+            // If API is not available, fall back to demo mode
+            toast({
+              title: "Demo Mode",
+              description: "Using demo student data for demonstration purposes.",
+            });
+            // Store student ID in localStorage for session management
+            localStorage.setItem('studentId', username);
+            navigate('/student');
+          }
         }
       } else {
         // Admin login - using hardcoded credentials for demo
@@ -181,7 +206,7 @@ const Login = () => {
                   </div>
                   <p className="text-xs text-gray-500 mt-1">
                     {role === 'student' 
-                      ? "Student password is the same as Student ID" 
+                      ? "For demo: Use Student ID '1762414801543' and password 'Muzzamil'" 
                       : "Admin password is 'admin123'"}
                   </p>
                 </div>
@@ -211,6 +236,13 @@ const Login = () => {
                   {loading ? 'Logging in...' : 'Login'}
                 </Button>
               </form>
+              
+              <div className="mt-6 p-4 bg-blue-50 rounded-lg">
+                <p className="text-sm text-blue-800">
+                  <strong>Demo Mode:</strong> The application is currently in demo mode with pre-loaded student data.
+                  Use Student ID '1762414801543' and password 'Muzzamil' to log in as Muzzamil.
+                </p>
+              </div>
             </CardContent>
           </Card>
           

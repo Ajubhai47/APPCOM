@@ -6,6 +6,7 @@ import { AdminTabNavigation } from '@/components/admin/AdminTabNavigation';
 import { Student } from '@/types/student';
 import { ActivityEvent } from '@/types/activity';
 import { ApiService } from '@/services/apiService';
+import { allDemoStudents, addDemoStudent } from '@/data/demoStudents';
 
 const AdminDashboard = () => {
   const { toast } = useToast();
@@ -28,6 +29,7 @@ const AdminDashboard = () => {
   const [selectedTab, setSelectedTab] = useState('overview');
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
+  const [useDemoMode, setUseDemoMode] = useState(false);
   
   // Load students from API when component mounts
   useEffect(() => {
@@ -36,12 +38,15 @@ const AdminDashboard = () => {
         setLoading(true);
         const studentsFromAPI = await ApiService.getAllStudents();
         setStudents(studentsFromAPI);
+        setUseDemoMode(false);
       } catch (error) {
-        console.error('Error loading students:', error);
+        console.error('Error loading students from API, using demo data:', error);
+        // Fallback to demo data
+        setStudents(allDemoStudents);
+        setUseDemoMode(true);
         toast({
-          title: "Error",
-          description: "Failed to load students from database",
-          variant: "destructive",
+          title: "Demo Mode",
+          description: "Using demo student data for demonstration purposes.",
         });
       } finally {
         setLoading(false);
@@ -53,7 +58,7 @@ const AdminDashboard = () => {
   
   // Save activity events to database
   useEffect(() => {
-    if (events.length > 0 && currentStudentId) {
+    if (events.length > 0 && currentStudentId && !useDemoMode) {
       const saveActivityEvents = async () => {
         try {
           // Save the latest events to database
@@ -75,7 +80,7 @@ const AdminDashboard = () => {
 
       saveActivityEvents();
     }
-  }, [events, currentStudentId]);
+  }, [events, currentStudentId, useDemoMode]);
   
   // Update student status and risk score based on activity events
   useEffect(() => {
@@ -89,8 +94,10 @@ const AdminDashboard = () => {
             // Set status to active when monitoring starts
             if (isMonitoring && student.status !== 'active' && student.status !== 'flagged' && student.status !== 'high-risk') {
               updatedStudent.status = 'active';
-              // Update in database
-              ApiService.updateStudentStatus(currentStudentId, 'active');
+              // Update in database if not in demo mode
+              if (!useDemoMode) {
+                ApiService.updateStudentStatus(currentStudentId, 'active');
+              }
             }
             
             // Update risk score based on events
@@ -98,16 +105,22 @@ const AdminDashboard = () => {
               const newRiskScore = Math.min(100, Math.max(0, totalRiskScore));
               updatedStudent.riskScore = newRiskScore;
               
-              // Update in database
-              ApiService.updateStudentRiskScore(currentStudentId, newRiskScore);
+              // Update in database if not in demo mode
+              if (!useDemoMode) {
+                ApiService.updateStudentRiskScore(currentStudentId, newRiskScore);
+              }
               
               // Update status based on risk score
               if (newRiskScore >= 80) {
                 updatedStudent.status = 'high-risk';
-                ApiService.updateStudentStatus(currentStudentId, 'high-risk');
+                if (!useDemoMode) {
+                  ApiService.updateStudentStatus(currentStudentId, 'high-risk');
+                }
               } else if (newRiskScore >= 50) {
                 updatedStudent.status = 'flagged';
-                ApiService.updateStudentStatus(currentStudentId, 'flagged');
+                if (!useDemoMode) {
+                  ApiService.updateStudentStatus(currentStudentId, 'flagged');
+                }
               }
             }
             
@@ -117,7 +130,7 @@ const AdminDashboard = () => {
         });
       });
     }
-  }, [events, currentStudentId, isMonitoring, totalRiskScore]);
+  }, [events, currentStudentId, isMonitoring, totalRiskScore, useDemoMode]);
   
   // Calculate real-time statistics based on actual data
   const stats = useMemo(() => {
@@ -168,25 +181,35 @@ const AdminDashboard = () => {
   };
   
   // Handle adding a new student
-  const handleAddStudent = async (studentData: Omit<Student, 'id' | 'status' | 'timeElapsed' | 'riskScore'>) => {
+  const handleAddStudent = async (studentData: Omit<Student, 'id' | 'status' | 'timeElapsed' | 'riskScore' | 'password'>) => {
     try {
-      // Create a new student in the database
-      const newStudent = await ApiService.createStudent(studentData);
+      let newStudent: Student;
       
-      // Update local state
-      setStudents(prev => [newStudent, ...prev]);
-      
-      toast({
-        title: "Student Added",
-        description: `${studentData.name} has been added to the student list.`,
-      });
+      if (useDemoMode) {
+        // Add to demo data
+        newStudent = addDemoStudent(studentData);
+        setStudents([...allDemoStudents]);
+        toast({
+          title: "Student Added (Demo)",
+          description: `${studentData.name} has been added to the student list (Demo Mode).`,
+        });
+      } else {
+        // Create a new student in the database
+        newStudent = await ApiService.createStudent(studentData);
+        // Update local state
+        setStudents(prev => [newStudent, ...prev]);
+        toast({
+          title: "Student Added",
+          description: `${studentData.name} has been added to the student list.`,
+        });
+      }
       
       return newStudent;
     } catch (error) {
       console.error('Error adding student:', error);
       toast({
         title: "Error",
-        description: "Failed to add student to database",
+        description: "Failed to add student",
         variant: "destructive",
       });
       return null;
@@ -200,7 +223,15 @@ const AdminDashboard = () => {
       <div className="container mx-auto px-4 py-8">
         {loading && (
           <div className="text-center py-4">
-            <p>Loading students from database...</p>
+            <p>Loading students...</p>
+          </div>
+        )}
+        
+        {useDemoMode && (
+          <div className="mb-4 p-4 bg-blue-50 rounded-lg">
+            <p className="text-sm text-blue-800">
+              <strong>Demo Mode:</strong> Using pre-loaded student data for demonstration purposes.
+            </p>
           </div>
         )}
         
