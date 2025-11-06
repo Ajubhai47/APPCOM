@@ -4,6 +4,7 @@ export interface IStudent extends Document {
   studentId: string;
   name: string;
   exam: string;
+  password: string;
   timeElapsed: string;
   riskScore: number;
   status: 'active' | 'flagged' | 'high-risk' | 'offline';
@@ -15,6 +16,7 @@ const StudentSchema: Schema = new Schema({
   studentId: { type: String, required: true, unique: true },
   name: { type: String, required: true },
   exam: { type: String, required: true },
+  password: { type: String, required: true },
   timeElapsed: { type: String, default: '00:00:00' },
   riskScore: { type: Number, default: 0 },
   status: { 

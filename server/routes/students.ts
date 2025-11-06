@@ -12,6 +12,7 @@ router.post('/', async (req: Request, res: Response) => {
       studentId: Date.now().toString(),
       name,
       exam,
+      password: name, // Password is same as student name by default
       status: 'offline',
       timeElapsed: '00:00:00',
       riskScore: 0
@@ -135,11 +136,10 @@ router.post('/verify', async (req: Request, res: Response) => {
   try {
     const { studentId, password } = req.body;
     
-    // In a real implementation, you would have a separate authentication system
-    // For this demo, we'll just check if the student exists and the password matches the studentId
+    // Verify student exists and password matches
     const student = await Student.findOne({ studentId });
     
-    if (student && password === studentId) {
+    if (student && password === student.password) {
       res.json({ valid: true });
     } else {
       res.json({ valid: false });
